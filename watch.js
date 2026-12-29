@@ -1,4 +1,4 @@
-// Loaded into KWin by night-light-games.py. Reports the active window and
+// Loaded into KWin by night-light-fullscreen.py. Reports the active window and
 // whether it fills its screen (true fullscreen or borderless).
 const NAME = "@BUSNAME@";
 let current = null;
@@ -14,7 +14,7 @@ function report() {
     const w = current;
     const info = w ? { full: w.fullScreen && !w.desktopWindow, fills: fillsScreen(w), cls: String(w.resourceClass), pid: w.pid,
                        desktop: String(w.desktopFileName) } : { fills: false };
-    callDBus(NAME, "/", "local.NightLightGames", "Window", JSON.stringify(info));
+    callDBus(NAME, "/", "local.NightLightFullscreen", "Window", JSON.stringify(info));
 }
 
 const SIGNALS = ["fullScreenChanged", "frameGeometryChanged", "outputChanged",

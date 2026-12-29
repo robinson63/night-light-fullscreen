@@ -12,8 +12,8 @@ import sys
 
 from gi.repository import Gio, GLib
 
-BUSNAME = "local.NightLightGames"
-SCRIPT = "night-light-games"
+BUSNAME = "local.NightLightFullscreen"
+SCRIPT = "night-light-fullscreen"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTLE_MS = 400  # ignore brief focus flickers
 GAME_ENV = (b"SteamAppId", b"SteamGameId", b"LUTRIS_GAME_UUID",
@@ -21,12 +21,12 @@ GAME_ENV = (b"SteamAppId", b"SteamGameId", b"LUTRIS_GAME_UUID",
 IGNORED = {"org.kde.spectacle", "spectacle"}  # screenshot overlay
 LAUNCHERS = {"steam", "steamwebhelper", "lutris", "net.lutris.lutris", "heroic"}
 
-XML = """<node><interface name="local.NightLightGames">
+XML = """<node><interface name="local.NightLightFullscreen">
 <method name="Window"><arg type="s" direction="in"/></method></interface></node>"""
 
 
 def word_list(name):
-    """Window classes from games.txt / not-games.txt, one per line."""
+    """Window classes from games.txt / ignore.txt, one per line."""
     try:
         with open(os.path.join(HERE, name)) as f:
             return {l.strip().lower() for l in f if l.strip() and l[0] != "#"}
@@ -69,7 +69,7 @@ def is_game(info):
 def should_pause(info):
     """Any true fullscreen window counts; a borderless one must be a game."""
     cls = info.get("cls", "").lower()
-    if cls in IGNORED or cls in word_list("not-games.txt"):
+    if cls in IGNORED or cls in word_list("ignore.txt"):
         return False
     return bool(info.get("full") or (info.get("fills") and is_game(info)))
 
@@ -126,7 +126,7 @@ class Addon:
             self.scripting("unloadScript", SCRIPT)
             with open(os.path.join(HERE, "watch.js")) as f:
                 code = f.read().replace("@BUSNAME@", BUSNAME)
-            path = os.path.join(GLib.get_user_runtime_dir(), "night-light-games.js")
+            path = os.path.join(GLib.get_user_runtime_dir(), "night-light-fullscreen.js")
             with open(path, "w") as f:
                 f.write(code)
             n = self.scripting("loadScript", path, SCRIPT)[0]
