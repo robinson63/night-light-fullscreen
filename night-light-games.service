@@ -1,5 +1,5 @@
 [Unit]
-Description=Pause Night Light while a game fills the screen
+Description=Pause Night Light for fullscreen apps and borderless games
 PartOf=graphical-session.target
 After=graphical-session.target plasma-kwin_wayland.service
 

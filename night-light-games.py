@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Pause KDE Night Light while a game that fills the screen is the active window.
+"""Pause KDE Night Light while a fullscreen app or borderless game is active.
 
 KWin drops the pause by itself if this program exits or crashes, because the
 pause belongs to this program's D-Bus connection.
@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SETTLE_MS = 400  # ignore brief focus flickers
 GAME_ENV = (b"SteamAppId", b"SteamGameId", b"LUTRIS_GAME_UUID",
             b"HEROIC_APP_NAME", b"WINEPREFIX")
+IGNORED = {"org.kde.spectacle", "spectacle"}  # screenshot overlay
 LAUNCHERS = {"steam", "steamwebhelper", "lutris", "net.lutris.lutris", "heroic"}
 
 XML = """<node><interface name="local.NightLightGames">
@@ -58,11 +59,19 @@ def is_game_app(desktop):
 
 def is_game(info):
     cls = info.get("cls", "").lower()
-    if cls in word_list("not-games.txt") or cls in LAUNCHERS:
+    if cls in LAUNCHERS:
         return False
     return (cls in word_list("games.txt") or cls.startswith("steam_app_")
             or cls.endswith(".exe") or cls == "gamescope"
             or has_game_env(info.get("pid")) or is_game_app(info.get("desktop")))
+
+
+def should_pause(info):
+    """Any true fullscreen window counts; a borderless one must be a game."""
+    cls = info.get("cls", "").lower()
+    if cls in IGNORED or cls in word_list("not-games.txt"):
+        return False
+    return bool(info.get("full") or (info.get("fills") and is_game(info)))
 
 
 class Addon:
@@ -86,7 +95,7 @@ class Addon:
     def on_call(self, conn, sender, path, iface, method, params, inv):
         try:
             info = json.loads(params.unpack()[0])
-            self.want = bool(info.get("fills")) and is_game(info)
+            self.want = should_pause(info)
             self.why = info.get("cls", "")
         except (ValueError, AttributeError):
             self.want = False

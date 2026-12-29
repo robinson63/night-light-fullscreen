@@ -12,7 +12,7 @@ function fillsScreen(w) {
 
 function report() {
     const w = current;
-    const info = w ? { fills: fillsScreen(w), cls: String(w.resourceClass), pid: w.pid,
+    const info = w ? { full: w.fullScreen && !w.desktopWindow, fills: fillsScreen(w), cls: String(w.resourceClass), pid: w.pid,
                        desktop: String(w.desktopFileName) } : { fills: false };
     callDBus(NAME, "/", "local.NightLightGames", "Window", JSON.stringify(info));
 }

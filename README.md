@@ -1,8 +1,8 @@
 # night-light-games
 
-Pauses KDE Night Light while a game that fills the screen (fullscreen or
-borderless) is the active window. Night Light returns when you switch away,
-close the game, or if the game or this add-on crashes.
+Pauses KDE Night Light while a fullscreen app (such as a video or game) or a
+borderless game is the active window. Night Light returns when you switch
+away, leave fullscreen, or if the app or this add-on crashes.
 
 Made for KDE Plasma 6 on Wayland (built on Plasma 6.6). Needs `python3` and
 `python3-gi`.
@@ -15,13 +15,14 @@ Made for KDE Plasma 6 on Wayland (built on Plasma 6.6). Needs `python3` and
 - Log: `journalctl --user -u night-light-games`
 - Remove: `sh ~/.local/share/night-light-games/remove.sh`
 
-## Which windows count as games
+## What counts
 
-Steam, Proton, Wine, Lutris and Heroic games, gamescope, and apps whose menu
-entry is in the Games category. Fullscreen videos keep the tint.
+- Any app in true fullscreen, including browser videos and F11.
+- Borderless games that fill the screen: Steam, Proton, Wine, Lutris and
+  Heroic games, gamescope, and apps in the Games menu category.
 
-To add a missed game, put its window class on its own line in
-`~/.local/share/night-light-games/games.txt`. To exclude something, use
-`not-games.txt` in the same folder.
+Maximized windows don't count. To add a missed borderless game, put its window
+class on its own line in `~/.local/share/night-light-games/games.txt`. To
+exclude any app, use `not-games.txt` in the same folder.
 
 Night Light pauses on all monitors at once.
