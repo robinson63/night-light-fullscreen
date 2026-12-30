@@ -9,6 +9,7 @@ import json
 import os
 import signal
 import sys
+import time
 
 from gi.repository import Gio, GLib
 
@@ -22,7 +23,8 @@ IGNORED = {"org.kde.spectacle", "spectacle"}  # screenshot overlay
 LAUNCHERS = {"steam", "steamwebhelper", "lutris", "net.lutris.lutris", "heroic"}
 
 XML = """<node><interface name="local.NightLightFullscreen">
-<method name="Window"><arg type="s" direction="in"/></method></interface></node>"""
+<method name="Window"><arg type="s" direction="in"/></method>
+<method name="CausedPopup"><arg type="b" direction="out"/></method></interface></node>"""
 
 
 def word_list(name):
@@ -80,6 +82,8 @@ class Addon:
         self.cookie = None
         self.want = False
         self.timer = 0
+        self.toggled = -10.0
+        self.why = ""
 
     def call(self, dest, path, iface, method, args=None):
         return self.bus.call_sync(dest, path, iface, method, args, None, 0, 5000, None).unpack()
@@ -92,7 +96,31 @@ class Addon:
         return self.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", method,
                          GLib.Variant("(" + "s" * len(args) + ")", args))
 
+    def tinted(self):
+        """True if Night Light is warming the screen now, or would be if not paused."""
+        p = self.call("org.kde.KWin.NightLight", "/org/kde/KWin/NightLight",
+                      "org.freedesktop.DBus.Properties", "GetAll",
+                      GLib.Variant("(s)", ("org.kde.KWin.NightLight",)))[0]
+        if not p["enabled"]:
+            return False
+        # The tint fades out for a while after the day has started.
+        fade_end = p["previousTransitionDateTime"] + p["previousTransitionDuration"] / 1000
+        return not p["daylight"] or time.time() < fade_end
+
+    def night_changed(self, conn, sender, path, iface, signal_name, params):
+        if {"daylight", "enabled"} & set(params.unpack()[1]):
+            self.schedule()
+
+    def schedule(self):
+        if self.timer:
+            GLib.source_remove(self.timer)
+        self.timer = GLib.timeout_add(SETTLE_MS, self.apply)
+
     def on_call(self, conn, sender, path, iface, method, params, inv):
+        if method == "CausedPopup":
+            ours = time.monotonic() - self.toggled < 0.7
+            inv.return_value(GLib.Variant("(b)", (ours,)))
+            return
         try:
             info = json.loads(params.unpack()[0])
             self.want = should_pause(info)
@@ -100,17 +128,18 @@ class Addon:
         except (ValueError, AttributeError):
             self.want = False
         inv.return_value(None)
-        if self.timer:
-            GLib.source_remove(self.timer)
-        self.timer = GLib.timeout_add(SETTLE_MS, self.apply)
+        self.schedule()
 
     def apply(self):
         self.timer = 0
         try:
-            if self.want and self.cookie is None:
+            pause = self.want and self.tinted()
+            if pause and self.cookie is None:
+                self.toggled = time.monotonic()
                 self.cookie = self.night("inhibit")[0]
                 print("paused for", self.why, flush=True)
-            elif not self.want and self.cookie is not None:
+            elif not pause and self.cookie is not None:
+                self.toggled = time.monotonic()
                 cookie, self.cookie = self.cookie, None
                 self.night("uninhibit", GLib.Variant("(u)", (cookie,)))
                 print("resumed", flush=True)
@@ -157,6 +186,8 @@ owned = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.free
 if owned != 1:
     sys.exit("already running")
 loop = GLib.MainLoop()
+bus.signal_subscribe("org.kde.KWin.NightLight", "org.freedesktop.DBus.Properties",
+                     "PropertiesChanged", "/org/kde/KWin/NightLight", None, 0, addon.night_changed)
 Gio.bus_watch_name_on_connection(bus, "org.kde.KWin.NightLight", 0, addon.kwin_up, addon.kwin_down)
 for s in (signal.SIGTERM, signal.SIGINT):
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, s, addon.stop)

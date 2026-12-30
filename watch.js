@@ -31,6 +31,24 @@ function activated(w) {
     report();
 }
 
+// KDE shows "Night Light Suspended/Resumed" in the middle of the screen on every
+// pause. Hide that message when this add-on caused it; show all others as usual.
+function popup(w) {
+    if (!w.onScreenDisplay) return;
+    w.opacity = 0;
+    const show = () => { try { w.opacity = 1; } catch (e) { } };
+    const fallback = new QTimer();  // in case the add-on does not answer
+    fallback.singleShot = true;
+    fallback.interval = 150;
+    fallback.timeout.connect(show);
+    fallback.start();
+    callDBus(NAME, "/", "local.NightLightFullscreen", "CausedPopup", ours => {
+        fallback.stop();
+        if (!ours) show();
+    });
+}
+
+workspace.windowAdded.connect(popup);
 workspace.windowActivated.connect(activated);
 workspace.windowRemoved.connect(w => { if (w === current) { current = null; report(); } });
 workspace.screensChanged.connect(report);

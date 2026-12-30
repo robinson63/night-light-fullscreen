@@ -25,4 +25,6 @@ Maximized windows don't count. To add a missed borderless game, put its window
 class on its own line in `~/.local/share/night-light-fullscreen/games.txt`. To
 exclude any app, use `ignore.txt` in the same folder.
 
-Night Light pauses on all monitors at once.
+Night Light pauses on all monitors at once. Nothing happens during the day,
+when Night Light isn't tinting the screen. KDE's "Night Light Suspended" and
+"Resumed" messages are hidden when this add-on causes them.
